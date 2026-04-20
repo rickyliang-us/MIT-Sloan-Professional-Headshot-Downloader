@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: mit-sloan-professional-headshot-downloader
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: POLYCLAW_SHOOTPROOF_DEFAULT_EMAIL
+        sync: false
+      - key: POLYCLAW_SHOOTPROOF_JOB_TTL_SECONDS
+        value: "3600"
+      - key: POLYCLAW_SHOOTPROOF_MAX_CONCURRENT_JOBS
+        value: "2"

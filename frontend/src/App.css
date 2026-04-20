@@ -1,0 +1,374 @@
+.shootproof-app {
+  min-height: 100vh;
+  color: #19303a;
+  background:
+    radial-gradient(circle at top left, rgba(237, 146, 90, 0.18), transparent 24rem),
+    radial-gradient(circle at 85% 18%, rgba(70, 132, 173, 0.18), transparent 20rem),
+    linear-gradient(180deg, #f7f0e4 0%, #eef4f7 46%, #f9fbfd 100%);
+}
+
+.shootproof-app::before,
+.shootproof-app::after {
+  content: '';
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(14px);
+}
+
+.shootproof-app::before {
+  width: 18rem;
+  height: 18rem;
+  top: 6rem;
+  left: -6rem;
+  background: rgba(244, 183, 117, 0.18);
+}
+
+.shootproof-app::after {
+  width: 22rem;
+  height: 22rem;
+  right: -8rem;
+  bottom: 3rem;
+  background: rgba(109, 154, 201, 0.15);
+}
+
+.hero-shell {
+  position: relative;
+  z-index: 1;
+  width: min(1120px, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: 2rem 0 3rem;
+}
+
+.hero-copy {
+  display: grid;
+  gap: 0.95rem;
+  padding: 1.6rem 1.6rem 1.3rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #7a6b60;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.hero-copy h1,
+.panel-heading h2 {
+  margin: 0;
+  color: #15262f;
+  letter-spacing: -0.04em;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+}
+
+.hero-copy h1 {
+  max-width: 13ch;
+  font-size: clamp(2.6rem, 5.4vw, 4.8rem);
+  line-height: 0.95;
+}
+
+.hero-lede,
+.panel-heading p,
+.status-copy,
+.field-hint,
+.empty-card p,
+.notes-card p,
+.ready-card p {
+  margin: 0;
+  color: #536772;
+  line-height: 1.65;
+}
+
+.hero-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.hero-pill,
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  line-height: 1;
+}
+
+.hero-pill {
+  padding: 0.65rem 0.95rem;
+  color: #284759;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(25, 48, 58, 0.08);
+}
+
+.workspace-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+}
+
+.panel,
+.metric-card,
+.summary-card,
+.notes-card,
+.empty-card,
+.ready-card {
+  border: 1px solid rgba(25, 48, 58, 0.1);
+  box-shadow:
+    0 26px 50px rgba(28, 48, 63, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.panel {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 1.7rem;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(18px);
+}
+
+.panel-heading {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.form-stack,
+.status-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.field-label,
+.metric-label,
+.summary-grid dt {
+  font-size: 0.83rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #52626e;
+}
+
+.field input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(25, 48, 58, 0.12);
+  background: rgba(255, 253, 249, 0.88);
+  color: #18313b;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.field input:focus {
+  outline: none;
+  border-color: rgba(64, 117, 159, 0.65);
+  box-shadow: 0 0 0 4px rgba(112, 165, 208, 0.14);
+  transform: translateY(-1px);
+}
+
+.field input:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.8rem 1.15rem;
+  border-radius: 999px;
+  border: 0;
+  text-decoration: none;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background 140ms ease;
+}
+
+.button:hover {
+  transform: translateY(-1px);
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.button-primary {
+  color: #fffefb;
+  background: linear-gradient(135deg, #c95f2d, #df8a43);
+  box-shadow: 0 14px 28px rgba(193, 98, 42, 0.22);
+}
+
+.button-secondary {
+  color: #224152;
+  background: rgba(35, 67, 87, 0.08);
+}
+
+.banner {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+}
+
+.banner-error {
+  color: #7b2617;
+  background: rgba(234, 125, 96, 0.14);
+  border: 1px solid rgba(195, 83, 57, 0.2);
+}
+
+.status-badge {
+  width: fit-content;
+  padding: 0.65rem 0.95rem;
+  font-weight: 700;
+}
+
+.status-queued {
+  color: #4d5961;
+  background: rgba(77, 89, 97, 0.1);
+}
+
+.status-running {
+  color: #1f5977;
+  background: rgba(90, 162, 208, 0.16);
+}
+
+.status-packaging {
+  color: #89520f;
+  background: rgba(232, 178, 84, 0.2);
+}
+
+.status-ready {
+  color: #15524b;
+  background: rgba(78, 176, 147, 0.2);
+}
+
+.status-failed {
+  color: #7b2617;
+  background: rgba(234, 125, 96, 0.18);
+}
+
+.metric-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.metric-card,
+.summary-card,
+.notes-card,
+.empty-card,
+.ready-card {
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.metric-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+
+.metric-card strong {
+  font-size: 1.8rem;
+  letter-spacing: -0.04em;
+  color: #11242d;
+}
+
+.summary-card,
+.notes-card,
+.empty-card,
+.ready-card {
+  padding: 1rem 1.1rem;
+}
+
+.summary-grid {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.summary-grid div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.summary-grid dd {
+  margin: 0;
+  color: #18313b;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.notes-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ready-card {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.empty-card {
+  display: grid;
+  gap: 0.45rem;
+  min-height: 12rem;
+  align-content: center;
+}
+
+@media (max-width: 920px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-copy {
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-shell {
+    width: min(100vw, calc(100vw - 1rem));
+    padding-top: 1rem;
+    padding-bottom: 2rem;
+  }
+
+  .panel {
+    padding: 1.15rem;
+    border-radius: 1.35rem;
+  }
+
+  .metric-grid,
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .action-row {
+    flex-direction: column;
+  }
+
+  .button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MIT Sloan - Headshot Auto Downloader</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(circle at top left, rgba(237, 146, 90, 0.18), transparent 24rem),
+          linear-gradient(180deg, #f7f0e4, #eef4f7 46%, #f9fbfd);
+        color: #19303a;
+        font:
+          16px/1.6 "Avenir Next",
+          "IBM Plex Sans",
+          sans-serif;
+      }
+
+      main {
+        width: min(42rem, calc(100vw - 2rem));
+        padding: 1.5rem;
+        border-radius: 1.2rem;
+        border: 1px solid rgba(25, 48, 58, 0.08);
+        background: rgba(255, 255, 255, 0.8);
+        box-shadow:
+          0 22px 50px rgba(28, 48, 63, 0.08),
+          inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+      }
+
+      p {
+        margin: 0.5rem 0;
+        color: #536772;
+      }
+
+      code,
+      pre {
+        font-family:
+          "IBM Plex Mono",
+          "SF Mono",
+          ui-monospace,
+          monospace;
+      }
+
+      pre {
+        padding: 1rem;
+        border-radius: 0.9rem;
+        background: rgba(25, 48, 58, 0.04);
+        overflow: auto;
+      }
+
+      .eyebrow {
+        margin: 0 0 0.5rem;
+        color: #7a6b60;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 0.78rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">MIT Sloan - Headshot Auto Downloader</p>
+      <h1>React frontend not built yet</h1>
+      <p>The downloader frontend lives in <code>frontend/</code>.</p>
+      <p>Build it once, then reload this page:</p>
+      <pre>cd frontend
+npm install
+npm run build</pre>
+    </main>
+  </body>
+</html>
