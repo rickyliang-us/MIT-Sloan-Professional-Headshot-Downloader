@@ -31,6 +31,14 @@ class DownloadAuthorizationError(ShootProofError):
     """Raised when downloads are not authorized for the provided access."""
 
 
+class RateLimitError(ShootProofError):
+    """Raised when ShootProof rate limits the current request."""
+
+    def __init__(self, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 @dataclass
 class BootstrapData:
     gallery_url: str
@@ -782,43 +790,119 @@ class ShootProofAlbumDownloader:
         resume: bool,
         progress_callback: Callable[[DownloadProgress], None] | None,
     ) -> None:
-        for photo in photos:
-            key = str(photo.id)
-            existing = manifest.downloads.get(key)
-            if resume and existing and Path(existing["path"]).exists():
-                manifest.skipped += 1
-                self._emit_progress(
-                    progress_callback,
-                    phase="downloading",
-                    total_discovered=manifest.total_discovered,
-                    downloaded=manifest.downloaded,
-                    skipped=manifest.skipped,
-                    failed=manifest.failed,
-                    current_item=Path(existing["path"]).name,
-                    message="Skipping already-downloaded photo.",
-                )
-                continue
+        pending_photos = list(photos)
+        rate_limit_attempts: dict[int, int] = {}
+        max_rate_limit_attempts = 6
 
-            try:
-                photo_download = self._request_photo_download(
-                    bootstrap,
-                    album_id=album_id,
-                    authorization_token=album_token,
-                    photo_id=photo.id,
-                    digital_rule_id=digital_rule.id,
-                    email=email,
-                    pins=pins,
-                )
-                download_url = _first_str(photo_download, "downloadUrl", "download_url", "url")
-                if not download_url:
-                    raise ShootProofError(f"ShootProof did not return a download URL for photo {photo.id}.")
-                local_path = self._download_binary(download_url, dest_dir, suggested_name=photo.display_name)
-                manifest.downloaded += 1
-                manifest.downloads[key] = {
-                    "path": str(local_path),
-                    "kind": "photo",
-                    "photo_id": photo.id,
-                }
+        while pending_photos:
+            next_pending: list[PhotoRecord] = []
+            cooldown_seconds = 0.0
+
+            for photo in pending_photos:
+                key = str(photo.id)
+                existing = manifest.downloads.get(key)
+                if resume and existing and Path(existing["path"]).exists():
+                    manifest.skipped += 1
+                    self._emit_progress(
+                        progress_callback,
+                        phase="downloading",
+                        total_discovered=manifest.total_discovered,
+                        downloaded=manifest.downloaded,
+                        skipped=manifest.skipped,
+                        failed=manifest.failed,
+                        current_item=Path(existing["path"]).name,
+                        message="Skipping already-downloaded photo.",
+                    )
+                    continue
+
+                try:
+                    photo_download = self._request_photo_download(
+                        bootstrap,
+                        album_id=album_id,
+                        authorization_token=album_token,
+                        photo_id=photo.id,
+                        digital_rule_id=digital_rule.id,
+                        email=email,
+                        pins=pins,
+                    )
+                    download_url = _first_str(photo_download, "downloadUrl", "download_url", "url")
+                    if not download_url:
+                        raise ShootProofError(f"ShootProof did not return a download URL for photo {photo.id}.")
+                    local_path = self._download_binary(download_url, dest_dir, suggested_name=photo.display_name)
+                    manifest.downloaded += 1
+                    manifest.downloads[key] = {
+                        "path": str(local_path),
+                        "kind": "photo",
+                        "photo_id": photo.id,
+                    }
+                    rate_limit_attempts.pop(photo.id, None)
+                    self._emit_progress(
+                        progress_callback,
+                        phase="downloading",
+                        total_discovered=manifest.total_discovered,
+                        downloaded=manifest.downloaded,
+                        skipped=manifest.skipped,
+                        failed=manifest.failed,
+                        current_item=local_path.name,
+                        message="Downloaded photo.",
+                    )
+                except RateLimitError as exc:
+                    attempt = rate_limit_attempts.get(photo.id, 0) + 1
+                    rate_limit_attempts[photo.id] = attempt
+                    if attempt >= max_rate_limit_attempts:
+                        manifest.failed += 1
+                        manifest.failures.append(
+                            {
+                                "photo_id": photo.id,
+                                "error": (
+                                    f"Rate limited after {attempt} attempts: {exc}"
+                                ),
+                            }
+                        )
+                        self._emit_progress(
+                            progress_callback,
+                            phase="downloading",
+                            total_discovered=manifest.total_discovered,
+                            downloaded=manifest.downloaded,
+                            skipped=manifest.skipped,
+                            failed=manifest.failed,
+                            current_item=photo.display_name or str(photo.id),
+                            message=f"Giving up after repeated rate limits: {photo.display_name or photo.id}",
+                        )
+                    else:
+                        next_pending.append(photo)
+                        fallback_delay = min(90.0, 5.0 * (2 ** (attempt - 1)))
+                        cooldown_seconds = max(cooldown_seconds, exc.retry_after or fallback_delay)
+                        self._emit_progress(
+                            progress_callback,
+                            phase="downloading",
+                            total_discovered=manifest.total_discovered,
+                            downloaded=manifest.downloaded,
+                            skipped=manifest.skipped,
+                            failed=manifest.failed,
+                            current_item=photo.display_name or str(photo.id),
+                            message=(
+                                f"ED Collier Photography is rate limiting requests. "
+                                f"Retrying {photo.display_name or photo.id} after a cooldown."
+                            ),
+                        )
+                except Exception as exc:  # noqa: BLE001 - manifest should retain the exact failure.
+                    manifest.failed += 1
+                    manifest.failures.append({"photo_id": photo.id, "error": str(exc)})
+                    self._emit_progress(
+                        progress_callback,
+                        phase="downloading",
+                        total_discovered=manifest.total_discovered,
+                        downloaded=manifest.downloaded,
+                        skipped=manifest.skipped,
+                        failed=manifest.failed,
+                        current_item=photo.display_name or str(photo.id),
+                        message=str(exc),
+                    )
+                self._save_manifest(dest_dir, manifest)
+
+            if next_pending:
+                wait_seconds = max(cooldown_seconds, 5.0)
                 self._emit_progress(
                     progress_callback,
                     phase="downloading",
@@ -826,23 +910,14 @@ class ShootProofAlbumDownloader:
                     downloaded=manifest.downloaded,
                     skipped=manifest.skipped,
                     failed=manifest.failed,
-                    current_item=local_path.name,
-                    message="Downloaded photo.",
+                    message=(
+                        f"Rate limit cooldown in progress. Waiting {int(wait_seconds)}s before retrying "
+                        f"{len(next_pending)} photo(s)."
+                    ),
                 )
-            except Exception as exc:  # noqa: BLE001 - manifest should retain the exact failure.
-                manifest.failed += 1
-                manifest.failures.append({"photo_id": photo.id, "error": str(exc)})
-                self._emit_progress(
-                    progress_callback,
-                    phase="downloading",
-                    total_discovered=manifest.total_discovered,
-                    downloaded=manifest.downloaded,
-                    skipped=manifest.skipped,
-                    failed=manifest.failed,
-                    current_item=photo.display_name or str(photo.id),
-                    message=str(exc),
-                )
-            self._save_manifest(dest_dir, manifest)
+                time.sleep(wait_seconds)
+
+            pending_photos = next_pending
 
     def _request_photo_download(
         self,
@@ -888,6 +963,11 @@ class ShootProofAlbumDownloader:
                     last_error = exc
                     if response.status_code == 429 and attempt < len(delays):
                         continue
+                    if response.status_code == 429:
+                        raise RateLimitError(
+                            _extract_error_detail(response),
+                            retry_after=_retry_after_seconds(response),
+                        ) from exc
                     raise
 
                 filename = _filename_from_response(response, suggested_name)
@@ -947,7 +1027,10 @@ class ShootProofAlbumDownloader:
                 return response
 
             if attempt == len(delays):
-                return response
+                raise RateLimitError(
+                    _extract_error_detail(response),
+                    retry_after=_retry_after_seconds(response),
+                )
 
         if last_response is None:
             raise ShootProofError(f"{method} {url} failed before a response was received.")
@@ -1169,6 +1252,17 @@ def _extract_error_detail(response: httpx.Response) -> str:
     if detail:
         return f"HTTP {response.status_code}: {detail}"
     return f"HTTP {response.status_code}"
+
+
+def _retry_after_seconds(response: httpx.Response) -> float | None:
+    value = response.headers.get("Retry-After")
+    if not value:
+        return None
+
+    try:
+        return max(float(value), 0.0)
+    except ValueError:
+        return None
 
 
 def _first_str(payload: dict[str, Any], *keys: str) -> str | None:

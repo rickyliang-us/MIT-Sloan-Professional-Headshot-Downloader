@@ -415,6 +415,97 @@ def test_download_album_emits_progress_updates(tmp_path: Path):
     assert any(event.phase == "downloading" and event.downloaded == 1 for event in progress_events)
 
 
+def test_individual_download_retries_rate_limited_photos_until_success(tmp_path: Path, monkeypatch):
+    post_attempts = {"photo-1": 0}
+    sleep_calls: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+
+        if url == GALLERY_URL:
+            return httpx.Response(200, text=build_gallery_html())
+
+        if url == EVENT_ENDPOINT:
+            return json_response(
+                {
+                    "id": 28742690,
+                    "digitalRules": {
+                        "items": [{"id": 42, "name": "Original", "downloadAll": False, "downloadLimit": None}],
+                        "meta": {"downloadAllMaximumPhotoCount": 2499},
+                    },
+                }
+            )
+
+        if url == f"{EVENT_ENDPOINT}/album/21566126":
+            return json_response(
+                {
+                    "id": 21566126,
+                    "photosCount": 1,
+                    "requiresAccessCode": True,
+                    "digitalRules": {"items": [], "meta": {"downloadAllMaximumPhotoCount": 2499}},
+                }
+            )
+
+        if url == TOKEN_ENDPOINT:
+            payload = json.loads(request.content.decode("utf-8"))
+            if payload.get("album_id") == 21566126:
+                return json_response({"access_token": "album-token"})
+            return json_response({"access_token": "event-token"})
+
+        if request.method == "GET" and request.url.path == "/client/brand/31566/event/28742690/photo":
+            return json_response(
+                {
+                    "meta": {"currentPage": 1, "totalPages": 1, "totalItems": 1, "rows": 25},
+                    "items": [{"id": 1, "filename": "headshot-1.jpg"}],
+                }
+            )
+
+        if request.method == "GET" and request.url.path == "/client/brand/31566/event/28742690/album/21566126/digital-rule":
+            return json_response(
+                {
+                    "items": [
+                        {
+                            "id": 77,
+                            "name": "Original",
+                            "downloadAll": False,
+                            "downloadLimit": None,
+                            "downloadLimitUsed": 0,
+                            "hasDownloadPin": False,
+                            "downloadedPhotoIds": [],
+                        }
+                    ]
+                }
+            )
+
+        if request.method == "POST" and request.url.path.endswith("/photo/1/download"):
+            post_attempts["photo-1"] += 1
+            if post_attempts["photo-1"] == 1:
+                return httpx.Response(429, json={"detail": "Too many requests"}, headers={"Retry-After": "0"})
+            return json_response({"downloadUrl": "https://files.example.com/photo-1.jpg"})
+
+        if url == "https://files.example.com/photo-1.jpg":
+            headers = {"Content-Disposition": 'attachment; filename="photo-1.jpg"'}
+            return httpx.Response(200, headers=headers, content=b"one")
+
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    monkeypatch.setattr("polyclaw.shootproof.downloader.time.sleep", sleep_calls.append)
+
+    with ShootProofAlbumDownloader(transport=transport_for(handler)) as downloader:
+        _, manifest = downloader.download_album(
+            url=GALLERY_URL,
+            dest_dir=tmp_path / "rate-limit-downloads",
+            email="person@example.com",
+            album_password="secret",
+            mode="individual",
+        )
+
+    assert manifest.downloaded == 1
+    assert manifest.failed == 0
+    assert post_attempts["photo-1"] >= 2
+    assert sleep_calls
+
+
 def test_extract_error_detail_handles_structured_json():
     response = httpx.Response(403, json={"detail": "No authorization credentials provided."})
     assert "No authorization credentials provided." in _extract_error_detail(response)

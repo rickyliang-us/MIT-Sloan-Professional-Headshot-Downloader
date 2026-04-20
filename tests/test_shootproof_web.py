@@ -77,6 +77,15 @@ class ExplodingDownloader(FakeDownloader):
         raise ShootProofError("Synthetic download failure")
 
 
+class PartialDownloader(FakeDownloader):
+    def download_album(self, **kwargs: object) -> tuple[GalleryAccess, RunManifest]:
+        access, manifest = super().download_album(**kwargs)
+        manifest.downloaded = 1
+        manifest.failed = 1
+        manifest.failures.append({"photo_id": 2, "error": "HTTP 429: Too many requests"})
+        return access, manifest
+
+
 def wait_for_job(service: ShootProofJobService, job_id: str, *, timeout: float = 2.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -215,3 +224,27 @@ def test_flask_download_endpoint_rejects_non_ready_job(tmp_path: Path, monkeypat
     assert finished.state == "failed"
     download_response = client.get(f"/api/shootproof/jobs/{job_id}/download")
     assert download_response.status_code == 409
+
+
+def test_job_service_does_not_mark_partial_album_ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    service = ShootProofJobService(
+        default_email="person@example.com",
+        work_root=tmp_path,
+        downloader_factory=PartialDownloader,
+    )
+    monkeypatch.setattr(app_module, "_shootproof_service", service)
+    client = app_module.app.test_client()
+
+    create_response = client.post(
+        "/api/shootproof/jobs",
+        json={
+            "url": "https://example.shootproof.com/gallery/MITMBA25/album/21566126",
+            "albumPassword": "6992",
+        },
+    )
+    job_id = create_response.get_json()["jobId"]
+    finished = wait_for_job(service, job_id)
+
+    assert finished.state == "failed"
+    assert finished.error is not None
+    assert "Download incomplete" in finished.error

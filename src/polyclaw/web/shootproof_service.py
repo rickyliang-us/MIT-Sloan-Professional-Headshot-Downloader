@@ -200,6 +200,11 @@ class ShootProofJobService:
                         progress_callback=lambda progress: self._update_progress(job_id, progress),
                     )
 
+                if manifest.failed:
+                    raise ShootProofError(
+                        f"Download incomplete: {manifest.downloaded} downloaded, {manifest.failed} failed."
+                    )
+
                 self._set_summary(job_id, access=access, manifest=manifest)
                 self._transition_state(job_id, state="packaging", phase="packaging", message="Packaging ZIP download.")
                 artifact_path = self._build_artifact(job_id)
